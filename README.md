@@ -1,93 +1,306 @@
 # Recipe Book
 
-All recipies in one place
+A Django application for keeping recipes in one place. The project includes a
+custom email-based user model, database-backed sessions, a Django REST
+Framework API, and interactive OpenAPI documentation.
 
-[![Built with Cookiecutter Django](https://img.shields.io/badge/built%20with-Cookiecutter%20Django-ff69b4.svg?logo=cookiecutter)](https://github.com/cookiecutter/cookiecutter-django/)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+## Contents
 
-License: MIT
+- [Requirements](#requirements)
+- [Get the project running](#get-the-project-running)
+- [Create a PostgreSQL database](#create-a-postgresql-database)
+- [Run the application](#run-the-application)
+- [Authentication and API documentation](#authentication-and-api-documentation)
+- [Tests and quality checks](#tests-and-quality-checks)
+- [Background jobs](#background-jobs)
+- [Configuration and security](#configuration-and-security)
+- [Troubleshooting](#troubleshooting)
 
-## Settings
+## Requirements
 
-Moved to [settings](https://cookiecutter-django.readthedocs.io/en/latest/1-getting-started/settings.html).
+- Git
+- Python 3.13
+- [uv](https://docs.astral.sh/uv/)
+- PostgreSQL running locally
 
-The application reads `.env` by default. Configure PostgreSQL with `DB_NAME`,
-`DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`. If `DATABASE_URL` is set,
-it takes precedence over these individual settings.
+Redis is not required for the standard local development server. The local
+settings use in-memory caching and run Celery tasks eagerly. Redis is used by
+the production settings and by Celery workers.
 
-## Basic Commands
+## Get the project running
 
-### Authentication
-
-User authentication uses Django's database-backed sessions. Sign up or sign in from the web navigation, or use the session-based API:
-
-- `GET /api/auth/csrf/` to obtain a `csrf_token` before unsafe requests.
-- `POST /api/auth/register/` with `email`, `name`, and `password`.
-- `POST /api/auth/login/` with `email` and `password`.
-- `GET /api/auth/session/` to inspect the signed-in user.
-- `POST /api/auth/logout/` to end the session.
-
-The browser stores the session in an HttpOnly cookie. For API requests, send
-the CSRF token in the `X-CSRFToken` header; obtain a fresh token after login
-because Django rotates the CSRF token during authentication. Swagger UI is
-available at `/api/docs/`; the schema is at `/api/schema/`.
-
-- To create a **superuser account**, use this command:
-
-      uv run python manage.py createsuperuser
-
-For convenience, you can keep your normal user logged in on Chrome and your superuser logged in on Firefox (or similar), so that you can see how the site behaves for both kinds of users.
-
-### Type checks
-
-Running type checks with mypy:
-
-    uv run mypy recipe_book
-
-### Test coverage
-
-To run the tests, check your test coverage, and generate an HTML coverage report:
-
-    uv run coverage run -m pytest
-    uv run coverage html
-    uv run open htmlcov/index.html
-
-#### Running tests with pytest
-
-    uv run pytest
-
-### Live reloading and Sass CSS compilation
-
-Moved to [Live reloading and SASS compilation](https://cookiecutter-django.readthedocs.io/en/latest/2-local-development/developing-locally.html#using-webpack-or-gulp).
-
-### Celery
-
-This app comes with Celery.
-
-To run a celery worker:
+### 1. Clone the repository
 
 ```bash
-cd recipe_book
-uv run celery -A config.celery_app worker -l info
+git clone https://github.com/Cabrel-loic/recipe-book.git
+cd recipe-book
 ```
 
-Please note: For Celery's import magic to work, it is important _where_ the celery commands are run. If you are in the same folder with _manage.py_, you should be right.
+### 2. Install Python and project dependencies
 
-To run [periodic tasks](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), you'll need to start the celery beat scheduler service. You can start it as a standalone process:
+Install uv using its [official installation instructions](https://docs.astral.sh/uv/getting-started/installation/),
+then run:
 
 ```bash
-cd recipe_book
-uv run celery -A config.celery_app beat
+uv python install 3.13
+uv sync --all-groups
 ```
 
-or you can embed the beat service inside a worker with the `-B` option (not recommended for production use):
+`uv sync` creates the project virtual environment and installs the pinned
+dependencies from `uv.lock`, including development and test tools.
+
+### 3. Create your local environment file
+
+Copy the safe template:
 
 ```bash
-cd recipe_book
-uv run celery -A config.celery_app worker -B -l info
+test -f .env || cp .env.example .env
 ```
 
-## Deployment
+`.env` is excluded from Git. Keep credentials and machine-specific values in
+that file, never in `.env.example`.
 
-The following details how to deploy this application.
-# recipe-book
+Generate a development Django secret key:
+
+```bash
+uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Put the generated value in `.env` as `DJANGO_SECRET_KEY`. Also set the
+database values after completing the next step:
+
+```dotenv
+DJANGO_SETTINGS_MODULE=config.settings.local
+DJANGO_READ_DOT_ENV_FILE=TRUE
+DJANGO_DEBUG=True
+DB_NAME=recipe
+DB_USER=recipe_book
+DB_PASSWORD=your-local-database-password
+DB_HOST=localhost
+DB_PORT=5432
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+```
+
+Use the same database password in `.env` that you set for the PostgreSQL role.
+The console email backend prints development emails to the terminal instead
+of trying to use an external mail account. OAuth, SMTP, and Brevo credentials
+are not needed for the local setup.
+
+The project reads `.env` by default. If you set `DATABASE_URL`, it takes
+precedence over the individual `DB_*` values.
+
+## Create a PostgreSQL database
+
+Start PostgreSQL using your operating system's service manager. On a
+Debian/Ubuntu development machine, for example:
+
+```bash
+sudo apt update
+sudo apt install postgresql
+sudo systemctl enable --now postgresql
+```
+
+Open a PostgreSQL administrator prompt:
+
+```bash
+sudo -u postgres psql
+```
+
+Create a separate local application role. `CREATEDB` lets the local test
+runner create its test database; do not grant that privilege to a production
+application role.
+
+```sql
+CREATE ROLE recipe_book LOGIN CREATEDB;
+\password recipe_book
+CREATE DATABASE recipe OWNER recipe_book;
+\connect recipe
+GRANT ALL PRIVILEGES ON SCHEMA public TO recipe_book;
+\q
+```
+
+`\password` securely prompts for the role password. Use that password for
+`DB_PASSWORD` in `.env`. The role owns the `recipe` database; the schema grant
+allows Django to create and update the application's tables.
+
+If you already created the database and role, confirm that `.env` uses the
+correct database name, role, password, host, and port. The local connection
+uses TCP to `localhost:5432` when configured as above.
+
+## Run the application
+
+Apply database migrations:
+
+```bash
+uv run python manage.py migrate
+```
+
+Create an administrator account:
+
+```bash
+uv run python manage.py createsuperuser
+```
+
+Start the development server:
+
+```bash
+uv run python manage.py runserver
+```
+
+Then open:
+
+- Website: <http://127.0.0.1:8000/>
+- Django admin: <http://127.0.0.1:8000/admin/>
+- Swagger UI: <http://127.0.0.1:8000/api/docs/>
+- OpenAPI schema: <http://127.0.0.1:8000/api/schema/>
+
+Stop the server with `Ctrl+C`.
+
+## Authentication and API documentation
+
+The site and API use Django's server-side database sessions. The browser
+receives an HttpOnly session cookie; unsafe API requests also require a CSRF
+token. Swagger UI is served on the same origin as the API.
+
+### Web sign-in
+
+- Create an account at `/users/signup/`.
+- Sign in at `/users/login/`.
+- Sign out using the **Sign Out** action in the navigation.
+
+### Session API
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/auth/csrf/` | Get a CSRF token and initialize the CSRF cookie |
+| `POST` | `/api/auth/register/` | Create an account and start a session |
+| `POST` | `/api/auth/login/` | Sign in and start a session |
+| `GET` | `/api/auth/session/` | Get the current signed-in user |
+| `POST` | `/api/auth/logout/` | End the current session |
+
+For `POST` requests, include the CSRF token in the `X-CSRFToken` header and
+send the cookies received from the server. Django rotates the CSRF token
+after login and registration, so fetch a fresh token before the next unsafe
+request.
+
+Request bodies:
+
+```json
+{
+  "email": "reader@example.com",
+  "password": "your-password"
+}
+```
+
+The registration endpoint also accepts an optional `name` field. In Swagger
+UI, first execute `GET /api/auth/csrf/`, then use its `csrf_token` response
+value in the `X-CSRFToken` header field on registration or login. After
+successfully signing in, fetch a new token before testing logout.
+
+For scripted clients, keep the session cookie and CSRF token together and
+send the token in the `X-CSRFToken` header. Treat both as credentials; avoid
+putting real passwords, cookies, or tokens in shell history or shared logs.
+Swagger UI is the recommended way to explore endpoints manually.
+
+## Tests and quality checks
+
+Run the full test suite:
+
+```bash
+uv run pytest
+```
+
+The tests use the configured PostgreSQL database to create a separate test
+database. The local role therefore needs `CREATEDB` as shown above.
+
+Run common checks:
+
+```bash
+uv run python manage.py check
+uv run ruff check .
+uv run mypy recipe_book
+```
+
+Generate a coverage report:
+
+```bash
+uv run coverage run -m pytest
+uv run coverage report
+uv run coverage html
+```
+
+Open `htmlcov/index.html` in a browser to view the HTML report.
+
+## Background jobs
+
+Local development settings execute Celery tasks eagerly, so a worker is not
+needed for the normal web workflow. To run tasks asynchronously, configure
+Redis through `REDIS_URL`, start Redis, and run a worker from the repository
+root:
+
+```bash
+uv run celery -A config.celery_app worker --loglevel=info
+```
+
+If scheduled tasks are needed, run Celery Beat in a separate terminal:
+
+```bash
+uv run celery -A config.celery_app beat --loglevel=info
+```
+
+Do not run multiple Beat schedulers against the same schedule.
+
+## Troubleshooting
+
+### PostgreSQL says `role "<your Linux username>" does not exist`
+
+Django is connecting with PostgreSQL defaults instead of the configured role.
+Check that `.env` exists, `DJANGO_READ_DOT_ENV_FILE` is not set to `False`,
+and `DB_USER`, `DB_NAME`, `DB_HOST`, and `DB_PORT` are correct. Also check
+whether `DATABASE_URL` is set: it overrides all the individual `DB_*` values.
+
+To inspect the active connection settings without displaying the password:
+
+```bash
+uv run python -c "from django.conf import settings; db=settings.DATABASES['default']; print({key: db[key] for key in ('NAME', 'USER', 'HOST', 'PORT')})"
+```
+
+### PostgreSQL says `password authentication failed`
+
+Reset the local role password with `\password recipe_book` in the
+administrator `psql` prompt, then update `DB_PASSWORD` in `.env` to match.
+Do not put the password directly into shell commands or commit it.
+
+### Tests cannot create the test database
+
+The local test runner needs PostgreSQL's `CREATEDB` permission. From an
+administrator `psql` prompt, grant it to the local development role:
+
+```sql
+ALTER ROLE recipe_book CREATEDB;
+```
+
+Keep this privilege restricted to a local development role; production
+application roles should not be able to create databases.
+
+### Email delivery fails during local development
+
+Set `DJANGO_EMAIL_BACKEND` in `.env` to
+`django.core.mail.backends.console.EmailBackend`. Local development should
+not need an external SMTP account.
+
+## Configuration and security
+
+- `config.settings.local` is the development configuration; `manage.py` uses
+  it by default.
+- `config.settings.test` is selected by the pytest configuration.
+- `config.settings.production` expects production-grade secret, database,
+  Redis, storage, and email configuration. The local `.env.example` is not a
+  production deployment configuration.
+- Set a unique secret key in `.env`; do not use a committed or shared key.
+- Never commit `.env`, database passwords, API keys, or cookie files.
+- Use HTTPS and secure, independently managed secrets in production.
+
+## License
+
+This project is distributed under the MIT License. See [LICENSE](LICENSE).

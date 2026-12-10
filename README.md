@@ -11,6 +11,10 @@ License: MIT
 
 Moved to [settings](https://cookiecutter-django.readthedocs.io/en/latest/1-getting-started/settings.html).
 
+The application reads `.env` by default. Configure PostgreSQL with `DB_NAME`,
+`DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`. If `DATABASE_URL` is set,
+it takes precedence over these individual settings.
+
 ## Basic Commands
 
 ### Authentication

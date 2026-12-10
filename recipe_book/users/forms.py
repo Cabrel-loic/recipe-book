@@ -28,7 +28,7 @@ class UserAdminCreationForm(admin_forms.AdminUserCreationForm):
 
 
 class UserSignupForm(UserCreationForm):
-    class Meta(UserCreationForm.Meta):
+    class Meta(UserCreationForm.Meta):  # type: ignore[name-defined]
         model = User
         fields = ("email", "name")
         field_classes = {"email": EmailField}

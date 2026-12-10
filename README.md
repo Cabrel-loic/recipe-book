@@ -13,9 +13,20 @@ Moved to [settings](https://cookiecutter-django.readthedocs.io/en/latest/1-getti
 
 ## Basic Commands
 
-### Setting Up Your Users
+### Authentication
 
-- To create a **normal user account**, just go to Sign Up and fill out the form. Once you submit it, you'll see a "Verify Your E-mail Address" page. Go to your console to see a simulated email verification message. Copy the link into your browser. Now the user's email should be verified and ready to go.
+User authentication uses Django's database-backed sessions. Sign up or sign in from the web navigation, or use the session-based API:
+
+- `GET /api/auth/csrf/` to obtain a `csrf_token` before unsafe requests.
+- `POST /api/auth/register/` with `email`, `name`, and `password`.
+- `POST /api/auth/login/` with `email` and `password`.
+- `GET /api/auth/session/` to inspect the signed-in user.
+- `POST /api/auth/logout/` to end the session.
+
+The browser stores the session in an HttpOnly cookie. For API requests, send
+the CSRF token in the `X-CSRFToken` header; obtain a fresh token after login
+because Django rotates the CSRF token during authentication. Swagger UI is
+available at `/api/docs/`; the schema is at `/api/schema/`.
 
 - To create a **superuser account**, use this command:
 

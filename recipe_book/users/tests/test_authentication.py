@@ -1,6 +1,6 @@
-from http import HTTPStatus
 import re
 from datetime import timedelta
+from http import HTTPStatus
 
 import pytest
 from django.urls import reverse
@@ -85,10 +85,11 @@ def test_invalid_email_verification_does_not_activate_user(settings, mailoutbox)
     client = APIClient(enforce_csrf_checks=True)
     csrf_token = client.get(reverse("api:auth-csrf")).data["csrf_token"]
     email = "unverified@example.com"
+    secret = "v7#RecipeLib-Session-Auth-38!x"  # noqa: S105
 
     response = client.post(
         reverse("api:auth-register"),
-        {"email": email, "name": "Reader", "password": "v7#RecipeLib-Session-Auth-38!x"},
+        {"email": email, "name": "Reader", "password": secret},
         format="json",
         HTTP_X_CSRFTOKEN=csrf_token,
     )
@@ -117,9 +118,10 @@ def test_resend_verification_is_generic_and_respects_cooldown(
     settings.COMPRESS_ENABLED = False
     client = APIClient(enforce_csrf_checks=True)
     csrf_token = client.get(reverse("api:auth-csrf")).data["csrf_token"]
+    secret = "v7#RecipeLib-Session-Auth-38!x"  # noqa: S105
     user = User.objects.create_user(
         email="waiting@example.com",
-        password="v7#RecipeLib-Session-Auth-38!x",
+        password=secret,
         is_active=False,
     )
     code = EmailVerificationCode.objects.create(

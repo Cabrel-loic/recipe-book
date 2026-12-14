@@ -1,14 +1,13 @@
-
 from typing import ClassVar
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.db.models import CASCADE
 from django.db.models import CharField
 from django.db.models import DateTimeField
 from django.db.models import EmailField
 from django.db.models import Model
 from django.db.models import OneToOneField
-from django.db.models import CASCADE
 from django.db.models import PositiveSmallIntegerField
 from django.db.models import TextField
 from django.urls import reverse
@@ -57,3 +56,6 @@ class EmailVerificationCode(Model):
     expires_at = DateTimeField()
     last_sent_at = DateTimeField()
     attempts = PositiveSmallIntegerField(default=0)
+
+    def __str__(self) -> str:
+        return f"Email verification for user {self.user_id}"

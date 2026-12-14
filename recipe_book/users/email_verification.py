@@ -25,13 +25,15 @@ def send_verification_code(user: User, *, enforce_cooldown: bool = False) -> boo
     code = f"{secrets.randbelow(1_000_000):06d}"
 
     with transaction.atomic():
-        verification, created = EmailVerificationCode.objects.select_for_update().get_or_create(
-            user=user,
-            defaults={
-                "code_hash": make_password(code),
-                "expires_at": now + CODE_EXPIRY,
-                "last_sent_at": now,
-            },
+        verification, created = (
+            EmailVerificationCode.objects.select_for_update().get_or_create(
+                user=user,
+                defaults={
+                    "code_hash": make_password(code),
+                    "expires_at": now + CODE_EXPIRY,
+                    "last_sent_at": now,
+                },
+            )
         )
         if not created:
             if enforce_cooldown and now - verification.last_sent_at < RESEND_COOLDOWN:

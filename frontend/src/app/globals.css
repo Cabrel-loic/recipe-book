@@ -596,6 +596,27 @@ input:focus-visible {
   text-underline-offset: 3px;
 }
 
+.text-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.text-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.verification-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 21px;
+  font-size: 12px;
+}
+
 .auth-legal {
   margin: 17px 0 0;
   color: #929990;

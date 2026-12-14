@@ -22,7 +22,11 @@ urlpatterns = [
     *router.urls,
     path("auth/csrf/", CsrfTokenView.as_view(), name="auth-csrf"),
     path("auth/register/", RegistrationView.as_view(), name="auth-register"),
-    path("auth/verify-email/", EmailVerificationView.as_view(), name="auth-verify-email"),
+    path(
+        "auth/verify-email/",
+        EmailVerificationView.as_view(),
+        name="auth-verify-email",
+    ),
     path(
         "auth/resend-verification/",
         ResendVerificationView.as_view(),

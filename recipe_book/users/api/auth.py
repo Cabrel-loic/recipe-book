@@ -182,8 +182,9 @@ class EmailVerificationView(APIView):
             user,
             serializer.validated_data["code"],
         ):
-            raise serializers.ValidationError(
-                {"code": "The verification code is invalid or expired."},
+            return Response(
+                {"code": ["The verification code is invalid or expired."]},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         login(request, user)

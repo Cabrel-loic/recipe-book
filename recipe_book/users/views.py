@@ -1,13 +1,36 @@
+from django.conf import settings
+from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
+from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.urls import reverse
+from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import DetailView
+from django.views.generic import FormView
 from django.views.generic import RedirectView
 from django.views.generic import UpdateView
 
+from recipe_book.users.forms import UserSignupForm
 from recipe_book.users.models import User
+
+
+class UserSignupView(FormView):
+    form_class = UserSignupForm
+    template_name = "users/signup.html"
+    success_url = reverse_lazy("users:redirect")
+
+    def dispatch(self, request, *args, **kwargs):
+        if not settings.ALLOW_USER_REGISTRATION:
+            msg = "User registration is currently disabled."
+            raise PermissionDenied(msg)
+        return super().dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        user = form.save()
+        login(self.request, user)
+        return super().form_valid(form)
 
 
 class UserDetailView(LoginRequiredMixin, DetailView):

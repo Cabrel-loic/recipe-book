@@ -19,3 +19,17 @@ def test_user_list():
 def test_user_me():
     assert reverse("api:user-me") == "/api/users/me/"
     assert resolve("/api/users/me/").view_name == "api:user-me"
+
+
+def test_auth_endpoints():
+    endpoints = {
+        "api:auth-csrf": "/api/auth/csrf/",
+        "api:auth-register": "/api/auth/register/",
+        "api:auth-login": "/api/auth/login/",
+        "api:auth-logout": "/api/auth/logout/",
+        "api:auth-session": "/api/auth/session/",
+    }
+
+    for name, url in endpoints.items():
+        assert reverse(name) == url
+        assert resolve(url).view_name == name

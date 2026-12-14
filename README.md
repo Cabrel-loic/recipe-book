@@ -21,6 +21,7 @@ Framework API, and interactive OpenAPI documentation.
 - Git
 - Python 3.13
 - [uv](https://docs.astral.sh/uv/)
+- Node.js and npm
 - PostgreSQL running locally
 
 Redis is not required for the standard local development server. The local
@@ -144,17 +145,31 @@ uv run python manage.py createsuperuser
 Start the development server:
 
 ```bash
-uv run python manage.py runserver
+uv run python manage.py runserver 9000
 ```
 
 Then open:
 
-- Website: <http://127.0.0.1:8000/>
-- Django admin: <http://127.0.0.1:8000/admin/>
-- Swagger UI: <http://127.0.0.1:8000/api/docs/>
-- OpenAPI schema: <http://127.0.0.1:8000/api/schema/>
+- Django admin: <http://localhost:9000/admin/>
+- Swagger UI: <http://localhost:9000/api/docs/>
+- OpenAPI schema: <http://localhost:9000/api/schema/>
 
-Stop the server with `Ctrl+C`.
+The React/Next.js frontend runs on port 3000 and proxies `/api/*` to Django.
+Start it in a second terminal:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+Open <http://localhost:3000>. Keep the Django API on port 9000, or update
+`DJANGO_API_INTERNAL_URL` in `frontend/.env.local` to match its port. The
+Next.js proxy keeps browser requests same-origin and does not expose the
+backend URL as a public frontend variable.
+
+Stop either development server with `Ctrl+C`.
 
 ## Authentication and API documentation
 
@@ -164,16 +179,19 @@ token. Swagger UI is served on the same origin as the API.
 
 ### Web sign-in
 
-- Create an account at `/users/signup/`.
-- Sign in at `/users/login/`.
-- Sign out using the **Sign Out** action in the navigation.
+- Create an account at <http://localhost:3000/signup> and verify the six-digit
+  code sent to your email.
+- Sign in at <http://localhost:3000/login>.
+- Sign out using **Log out** in the navigation and confirm in the dialog.
 
 ### Session API
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/auth/csrf/` | Get a CSRF token and initialize the CSRF cookie |
-| `POST` | `/api/auth/register/` | Create an account and start a session |
+| `POST` | `/api/auth/register/` | Create an inactive account and send a six-digit email code |
+| `POST` | `/api/auth/verify-email/` | Verify the six-digit code and start a session |
+| `POST` | `/api/auth/resend-verification/` | Request another code (subject to cooldown) |
 | `POST` | `/api/auth/login/` | Sign in and start a session |
 | `GET` | `/api/auth/session/` | Get the current signed-in user |
 | `POST` | `/api/auth/logout/` | End the current session |
@@ -192,10 +210,13 @@ Request bodies:
 }
 ```
 
-The registration endpoint also accepts an optional `name` field. In Swagger
-UI, first execute `GET /api/auth/csrf/`, then use its `csrf_token` response
-value in the `X-CSRFToken` header field on registration or login. After
-successfully signing in, fetch a new token before testing logout.
+Registration accepts an optional `name` field. It does not create an
+authenticated session until the email is verified. Enter the emailed
+six-digit code at the signup page. Codes expire after 10 minutes, allow five
+verification attempts, and can be resent after a 60-second cooldown.
+In Swagger UI, execute `GET /api/auth/csrf/` first and use its `csrf_token`
+response in the `X-CSRFToken` header. Fetch a fresh token after verifying the
+email or signing in before testing another unsafe operation.
 
 For scripted clients, keep the session cookie and CSRF token together and
 send the token in the `X-CSRFToken` header. Treat both as credentials; avoid
@@ -208,6 +229,14 @@ Run the full test suite:
 
 ```bash
 uv run pytest
+```
+
+Frontend checks (run inside `frontend/`):
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
 ```
 
 The tests use the configured PostgreSQL database to create a separate test

@@ -25,3 +25,5 @@ def test_api_schema_generated_successfully(client):
     assert response.status_code == HTTPStatus.OK
     login_parameters = response.data["paths"]["/api/auth/login/"]["post"]["parameters"]
     assert any(parameter["name"] == "X-CSRFToken" for parameter in login_parameters)
+    verification_schema = response.data["components"]["schemas"]["EmailVerification"]
+    assert verification_schema["properties"]["code"]["pattern"] == r"^\d{6}$"

@@ -25,6 +25,8 @@ def test_auth_endpoints():
     endpoints = {
         "api:auth-csrf": "/api/auth/csrf/",
         "api:auth-register": "/api/auth/register/",
+        "api:auth-verify-email": "/api/auth/verify-email/",
+        "api:auth-resend-verification": "/api/auth/resend-verification/",
         "api:auth-login": "/api/auth/login/",
         "api:auth-logout": "/api/auth/logout/",
         "api:auth-session": "/api/auth/session/",

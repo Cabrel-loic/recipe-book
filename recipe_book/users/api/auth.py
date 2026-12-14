@@ -20,6 +20,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from recipe_book.users.email_verification import send_verification_code
+from recipe_book.users.email_verification import verify_email_code
 from recipe_book.users.models import User
 
 
@@ -55,7 +57,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
+        return User.objects.create_user(is_active=False, **validated_data)
 
 
 class SessionLoginSerializer(serializers.Serializer):
@@ -77,6 +79,20 @@ class SessionLoginSerializer(serializers.Serializer):
             raise serializers.ValidationError(msg)
         attrs["user"] = user
         return attrs
+
+
+class EmailVerificationSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.RegexField(r"^\d{6}$", trim_whitespace=False)
+
+
+class ResendVerificationSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class VerificationPendingSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    detail = serializers.CharField()
 
 
 class CsrfTokenSerializer(serializers.Serializer):
@@ -101,6 +117,7 @@ class CsrfTokenView(APIView):
 class RegistrationView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_scope = "auth-register"
 
     @extend_schema(
         operation_id="auth_register",
@@ -114,7 +131,7 @@ class RegistrationView(APIView):
             ),
         ],
         request=RegistrationSerializer,
-        responses={status.HTTP_201_CREATED: AuthenticatedUserSerializer},
+        responses={status.HTTP_202_ACCEPTED: VerificationPendingSerializer},
     )
     def post(self, request):
         if not settings.ALLOW_USER_REGISTRATION:
@@ -124,10 +141,90 @@ class RegistrationView(APIView):
         serializer = RegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        login(request, user)
+        send_verification_code(user)
         return Response(
-            AuthenticatedUserSerializer(user).data,
-            status=status.HTTP_201_CREATED,
+            {
+                "email": user.email,
+                "detail": "A verification code has been sent to your email address.",
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class EmailVerificationView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "auth-verify"
+
+    @extend_schema(
+        operation_id="auth_verify_email",
+        tags=["Authentication"],
+        parameters=[
+            OpenApiParameter(
+                name="X-CSRFToken",
+                type=str,
+                location=OpenApiParameter.HEADER,
+                required=True,
+            ),
+        ],
+        request=EmailVerificationSerializer,
+        responses=AuthenticatedUserSerializer,
+    )
+    def post(self, request):
+        serializer = EmailVerificationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(
+            email__iexact=serializer.validated_data["email"],
+            is_active=False,
+        ).first()
+        if user is None or not verify_email_code(
+            user,
+            serializer.validated_data["code"],
+        ):
+            return Response(
+                {"code": ["The verification code is invalid or expired."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        login(request, user)
+        return Response(AuthenticatedUserSerializer(user).data)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class ResendVerificationView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "auth-resend"
+
+    @extend_schema(
+        operation_id="auth_resend_verification",
+        tags=["Authentication"],
+        parameters=[
+            OpenApiParameter(
+                name="X-CSRFToken",
+                type=str,
+                location=OpenApiParameter.HEADER,
+                required=True,
+            ),
+        ],
+        request=ResendVerificationSerializer,
+        responses={status.HTTP_202_ACCEPTED: VerificationPendingSerializer},
+    )
+    def post(self, request):
+        serializer = ResendVerificationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        user = User.objects.filter(email__iexact=email, is_active=False).first()
+        if user is not None:
+            send_verification_code(user, enforce_cooldown=True)
+
+        return Response(
+            {
+                "email": email,
+                "detail": "If the account needs verification, a code will be sent.",
+            },
+            status=status.HTTP_202_ACCEPTED,
         )
 
 
@@ -135,6 +232,7 @@ class RegistrationView(APIView):
 class SessionLoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_scope = "auth-login"
 
     @extend_schema(
         operation_id="auth_login",

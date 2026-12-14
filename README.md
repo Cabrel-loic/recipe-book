@@ -87,6 +87,12 @@ The console email backend prints development emails to the terminal instead
 of trying to use an external mail account. OAuth, SMTP, and Brevo credentials
 are not needed for the local setup.
 
+The six-digit signup code appears in the Django server terminal when using
+the console backend. To deliver real email, configure a reachable SMTP host,
+port, TLS mode, sender address, and provider credentials in `.env`, then
+restart Django. A failed delivery returns a retryable error and does not
+leave an unusable pending account.
+
 The project reads `.env` by default. If you set `DATABASE_URL`, it takes
 precedence over the individual `DB_*` values.
 
@@ -316,7 +322,9 @@ application roles should not be able to create databases.
 
 Set `DJANGO_EMAIL_BACKEND` in `.env` to
 `django.core.mail.backends.console.EmailBackend`. Local development should
-not need an external SMTP account.
+not need an external SMTP account. For actual delivery, verify the configured
+SMTP host and port are reachable from your machine; a refused connection
+usually means the server or network is rejecting that TCP connection.
 
 ## Configuration and security
 

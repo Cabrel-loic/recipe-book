@@ -1,3 +1,6 @@
+import logging
+import smtplib
+
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth import login
@@ -20,9 +23,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from recipe_book.users.email_verification import EmailDeliveryError
 from recipe_book.users.email_verification import send_verification_code
 from recipe_book.users.email_verification import verify_email_code
 from recipe_book.users.models import User
+
+logger = logging.getLogger(__name__)
 
 
 class AuthenticatedUserSerializer(serializers.ModelSerializer):
@@ -95,8 +101,20 @@ class VerificationPendingSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
+class ErrorDetailSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+
+
 class CsrfTokenSerializer(serializers.Serializer):
     csrf_token = serializers.CharField()
+
+
+def _email_delivery_failure() -> Response:
+    logger.exception("Verification email delivery failed.")
+    return Response(
+        {"detail": "The verification email could not be sent. Please try again."},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -131,7 +149,10 @@ class RegistrationView(APIView):
             ),
         ],
         request=RegistrationSerializer,
-        responses={status.HTTP_202_ACCEPTED: VerificationPendingSerializer},
+        responses={
+            status.HTTP_202_ACCEPTED: VerificationPendingSerializer,
+            status.HTTP_503_SERVICE_UNAVAILABLE: ErrorDetailSerializer,
+        },
     )
     def post(self, request):
         if not settings.ALLOW_USER_REGISTRATION:
@@ -140,8 +161,13 @@ class RegistrationView(APIView):
 
         serializer = RegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        send_verification_code(user)
+        try:
+            with transaction.atomic():
+                user = serializer.save()
+                send_verification_code(user)
+        except (EmailDeliveryError, OSError, smtplib.SMTPException):
+            return _email_delivery_failure()
+
         return Response(
             {
                 "email": user.email,
@@ -209,7 +235,10 @@ class ResendVerificationView(APIView):
             ),
         ],
         request=ResendVerificationSerializer,
-        responses={status.HTTP_202_ACCEPTED: VerificationPendingSerializer},
+        responses={
+            status.HTTP_202_ACCEPTED: VerificationPendingSerializer,
+            status.HTTP_503_SERVICE_UNAVAILABLE: ErrorDetailSerializer,
+        },
     )
     def post(self, request):
         serializer = ResendVerificationSerializer(data=request.data)
@@ -217,7 +246,11 @@ class ResendVerificationView(APIView):
         email = serializer.validated_data["email"]
         user = User.objects.filter(email__iexact=email, is_active=False).first()
         if user is not None:
-            send_verification_code(user, enforce_cooldown=True)
+            try:
+                with transaction.atomic():
+                    send_verification_code(user, enforce_cooldown=True)
+            except (EmailDeliveryError, OSError, smtplib.SMTPException):
+                return _email_delivery_failure()
 
         return Response(
             {

@@ -25,5 +25,13 @@ def test_api_schema_generated_successfully(client):
     assert response.status_code == HTTPStatus.OK
     login_parameters = response.data["paths"]["/api/auth/login/"]["post"]["parameters"]
     assert any(parameter["name"] == "X-CSRFToken" for parameter in login_parameters)
+    registration_responses = response.data["paths"]["/api/auth/register/"]["post"][
+        "responses"
+    ]
+    resend_responses = response.data["paths"]["/api/auth/resend-verification/"]["post"][
+        "responses"
+    ]
+    assert str(HTTPStatus.SERVICE_UNAVAILABLE.value) in registration_responses
+    assert str(HTTPStatus.SERVICE_UNAVAILABLE.value) in resend_responses
     verification_schema = response.data["components"]["schemas"]["EmailVerification"]
     assert verification_schema["properties"]["code"]["pattern"] == r"^\d{6}$"

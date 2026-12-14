@@ -1,69 +1,56 @@
-import Image from "next/image";
+import Link from "next/link";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <section className="home-hero page-container">
+      <div className="hero-copy">
+        <p className="eyebrow">
+          <span className="eyebrow-dot" />
+          YOUR KITCHEN, WELL KEPT
+        </p>
+        <h1>
+          Keep the recipes
+          <br />
+          <span>worth coming back to.</span>
+        </h1>
+        <p className="hero-description">
+          A thoughtful home for family favorites, weeknight discoveries, and
+          everything you want to make again.
+        </p>
+        <div className="hero-actions">
+          <Link className="button button-primary button-large" href="/signup">
+            Start your recipe book
+            <span aria-hidden="true">→</span>
+          </Link>
+          <Link className="hero-login-link" href="/login">
+            I already have an account
+          </Link>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+      <div className="hero-art" aria-hidden="true">
+        <div className="hero-art-ring hero-art-ring-outer" />
+        <div className="hero-art-ring hero-art-ring-inner" />
+        <div className="recipe-card-illustration">
+          <span className="recipe-card-label">FROM THE FAMILY TABLE</span>
+          <span className="recipe-card-title">Sunday tomato</span>
+          <span className="recipe-card-title recipe-card-title-indent">
+            sauce
+          </span>
+          <span className="recipe-card-rule" />
+          <span className="recipe-card-detail">A little patience. A lot of love.</span>
+          <span className="recipe-card-tomato" aria-hidden="true">
+            ✳
+          </span>
         </div>
-      </main>
-    </div>
+        <span className="hero-spark hero-spark-one">✳</span>
+        <span className="hero-spark hero-spark-two">✳</span>
+      </div>
+      <div className="hero-note">
+        <span className="hero-note-icon" aria-hidden="true">
+          ♡
+        </span>
+        <span>Made to be passed around.</span>
+      </div>
+    </section>
   );
 }

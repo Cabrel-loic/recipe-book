@@ -94,10 +94,13 @@ def test_invalid_email_verification_does_not_activate_user(settings, mailoutbox)
     )
     assert response.status_code == HTTPStatus.ACCEPTED
 
+    sent_code = re.search(r"\b(\d{6})\b", mailoutbox[0].body)
+    assert sent_code is not None
+    wrong_code = f"{(int(sent_code.group(1)) + 1) % 1_000_000:06d}"
     user = User.objects.get(email=email)
     response = client.post(
         reverse("api:auth-verify-email"),
-        {"email": email, "code": "000000"},
+        {"email": email, "code": wrong_code},
         format="json",
         HTTP_X_CSRFTOKEN=csrf_token,
     )

@@ -5,6 +5,7 @@ const djangoApiUrl = (
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  skipTrailingSlashRedirect: true,
   experimental: {
     agentFeedback: true,
   },
@@ -22,7 +23,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${djangoApiUrl}/api/:path*`,
+        destination: `${djangoApiUrl}/api/:path*/`,
       },
     ];
   },

@@ -145,7 +145,7 @@ uv run python manage.py createsuperuser
 Start the development server:
 
 ```bash
-uv run python manage.py runserver
+uv run python manage.py runserver 9000
 ```
 
 Then open:
@@ -179,9 +179,10 @@ token. Swagger UI is served on the same origin as the API.
 
 ### Web sign-in
 
-- Create an account at `/users/signup/`.
-- Sign in at `/users/login/`.
-- Sign out using the **Sign Out** action in the navigation.
+- Create an account at <http://localhost:3000/signup> and verify the six-digit
+  code sent to your email.
+- Sign in at <http://localhost:3000/login>.
+- Sign out using **Log out** in the navigation and confirm in the dialog.
 
 ### Session API
 

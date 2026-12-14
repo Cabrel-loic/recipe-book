@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -27,14 +28,13 @@ const BannerContext = createContext<BannerManager | null>(null);
 
 export function BannerProvider({ children }: { children: ReactNode }) {
   const [banners, setBanners] = useState<Banner[]>([]);
-  const [nextId, setNextId] = useState(0);
+  const nextId = useRef(0);
 
   const show = useCallback((options: BannerOptions) => {
-    const id = nextId + 1;
-    setNextId(id);
+    const id = ++nextId.current;
     setBanners((current) => [...current, { ...options, id }]);
     return id;
-  }, [nextId]);
+  }, []);
 
   const dismiss = useCallback((id: number) => {
     setBanners((current) => current.filter((banner) => banner.id !== id));
